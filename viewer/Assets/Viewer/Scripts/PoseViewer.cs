@@ -66,6 +66,10 @@ public partial class PoseViewer : MonoBehaviour
     bool showUi = true;
     string filter = "";
     Vector2 scroll;
+    readonly List<PoseEntry> shown = new List<PoseEntry>();          // 一覧にいま見えている項目(上から順。↑↓ で使う)
+    readonly Dictionary<PoseEntry, Rect> shownRect = new Dictionary<PoseEntry, Rect>();   // その項目の場所(スクロールの中の座標)
+    float listViewH;          // 一覧の見える高さ
+    bool scrollToCurrent;     // 次の描画で、選んでいるものが見える所までスクロールする
     string status = "";
     bool styled;
     GUIStyle plain;   // 折り返さず、はみ出しても切らないラベル(「_」の下が欠けないように)
@@ -645,9 +649,19 @@ public partial class PoseViewer : MonoBehaviour
     void AfterAliasChange(string key, ICollection<string> tags, string message)
     {
         var here = current?.AliasGroup;
+        bool edit = dlg != null && dlg.Edit;
+        var before = current;
         dlg = null;
         lib.Reload();
         aliasFileTime = AliasFilesTime();   // 自分で書き換えた分は、見張りで読み直さない
+        // 登録のときは、元の項目が一覧に残っていれば、それを選んだまま(読み直さない。時刻もそのまま)
+        if (!edit && before != null && FindSame(before) is PoseEntry same)
+        {
+            current = same;
+            scrollToCurrent = true;
+            status = message;
+            return;
+        }
         var all = lib.Entries.Where(x => x.AliasKey == key).ToList();
         var e = all.FirstOrDefault(x => x.AliasGroup == here) ?? all.FirstOrDefault(x => tags.Contains(x.AliasGroup)) ?? all.FirstOrDefault();
         if (e != null)
@@ -655,6 +669,7 @@ public partial class PoseViewer : MonoBehaviour
             float keep = time;
             Select(e);
             if (clip != null) time = keep;
+            scrollToCurrent = true;
         }
         status = message;
     }
@@ -913,6 +928,8 @@ public partial class PoseViewer : MonoBehaviour
         if (Typing || dlg != null || imp != null) return;
         if (Input.GetKeyDown(KeyCode.Tab)) showUi = !showUi;
         if (Input.GetKeyDown(KeyCode.F)) ResetView("front");
+        if (showUi) ArrowRepeat(KeyCode.UpArrow, -1);
+        if (showUi) ArrowRepeat(KeyCode.DownArrow, 1);
         if (clip == null) return;
         float frame = 1f / clip.SampleRate;
         if (Input.GetKeyDown(KeyCode.Space)) playing = !playing;
@@ -1070,6 +1087,7 @@ public partial class PoseViewer : MonoBehaviour
         if (e == current) GUI.backgroundColor = new Color(0.5f, 0.8f, 1f);
         if (GUILayout.Button(e.Label, style)) Select(e);
         GUI.backgroundColor = old;
+        if (Event.current.type == EventType.Repaint) { shown.Add(e); shownRect[e] = GUILayoutUtility.GetLastRect(); }
     }
 
     void ListPanel(Rect r)
@@ -1087,6 +1105,14 @@ public partial class PoseViewer : MonoBehaviour
             GUI.color = new Color(1, 0.6f, 0.5f);
             GUILayout.Label(e);
             GUI.color = old;
+        }
+        if (Event.current.type == EventType.Repaint) { shown.Clear(); shownRect.Clear(); }
+        if (scrollToCurrent && Event.current.type == EventType.Layout && current != null && shownRect.TryGetValue(current, out var cr) && listViewH > 0)
+        {
+            // 選んでいるものが見えるようにスクロール
+            if (cr.yMin < scroll.y) scroll.y = cr.yMin - 4;
+            else if (cr.yMax > scroll.y + listViewH) scroll.y = cr.yMax - listViewH + 4;
+            scrollToCurrent = false;
         }
         scroll = GUILayout.BeginScrollView(scroll);
         var left = new GUIStyle(GUI.skin.button) { alignment = TextAnchor.MiddleLeft };
@@ -1118,15 +1144,42 @@ public partial class PoseViewer : MonoBehaviour
                 foreach (var e in items) EntryButton(e, left);
         }
         GUILayout.EndScrollView();
+        if (Event.current.type == EventType.Repaint) listViewH = GUILayoutUtility.GetLastRect().height - 16;
         GUILayout.EndArea();
     }
 
     // 一覧を読み直し、選んでいたものを選び直す
     void Reload()
     {
-        var key = current != null ? (current.Group, current.Name, current.AliasGroup) : default;
         lib.Reload();
-        if (current != null) current = lib.Entries.FirstOrDefault(x => (x.Group, x.Name, x.AliasGroup) == key) ?? current;
+        if (current != null) current = FindSame(current) ?? current;
+    }
+
+    // 読み直したあとの一覧で、同じ項目を探す
+    PoseEntry FindSame(PoseEntry e)
+    {
+        if (lib.Entries.Contains(e)) return e;   // パッケージの中のものは同じものが残る
+        return lib.Entries.FirstOrDefault(x => x.Group == e.Group && x.Kind == e.Kind && x.Target == e.Target
+                                               && x.Name == e.Name && x.AliasGroup == e.AliasGroup && x.When == e.When && x.PackageFile == e.PackageFile)
+            ?? lib.Entries.FirstOrDefault(x => (x.Group, x.Name, x.AliasGroup) == (e.Group, e.Name, e.AliasGroup));
+    }
+
+    float arrowNext;   // 押し続けたときの次の移動の時刻
+    void ArrowRepeat(KeyCode k, int d)
+    {
+        if (Input.GetKeyDown(k)) { MoveSelection(d); arrowNext = Time.unscaledTime + 0.4f; }
+        else if (Input.GetKey(k) && Time.unscaledTime >= arrowNext) { MoveSelection(d); arrowNext = Time.unscaledTime + 0.07f; }
+    }
+
+    // ↑↓: 一覧で前・次の項目を選ぶ
+    void MoveSelection(int d)
+    {
+        if (shown.Count == 0) return;
+        int i = current != null ? shown.IndexOf(current) : -1;
+        int j = i < 0 ? (d > 0 ? 0 : shown.Count - 1) : Mathf.Clamp(i + d, 0, shown.Count - 1);
+        if (j == i) return;
+        Select(shown[j]);
+        scrollToCurrent = true;
     }
 
     void TopBar(Rect r)

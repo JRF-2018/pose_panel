@@ -15,7 +15,7 @@ using static L;
 
 class PanelForm : Form
 {
-    public const string Version = "0.1.2";
+    public const string Version = "0.1.3";
     static readonly string Here = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
     static string AliasPath => Path.Combine(Here, "pose_aliases.txt");
     static string ViewerExe => Path.Combine(Here, "VrmPoseViewer", "VrmPoseViewer.exe");

@@ -36,7 +36,7 @@ The panel, OscPoser and the viewer all have English screens. The panel follows t
 
 ## Install
 
-1. Extract the zip anywhere (e.g. `D:\VrcPoseAliasesPanel_0.1.2\`). Rename `pose_aliases.en.txt` to `pose_aliases.txt` (replacing the Japanese example).
+1. Extract the zip anywhere (e.g. `D:\VrcPoseAliasesPanel_0.1.3\`). Rename `pose_aliases.en.txt` to `pose_aliases.txt` (replacing the Japanese example).
 2. Extract OscPoser too, and put its `OscPoser_<version>` folder **inside or next to** this folder; it is then found automatically (the double folder made by "Extract All" is fine). If you put it elsewhere, you are asked for `OscPoser.exe` at startup (or set it in ⚙).
 3. Start `VrcPoseAliasesPanel.exe`. If OscPoser is not running, the panel opens it.
 4. Open the viewer with ▣ and **first drop a VRM** on it ("Open VRM…" also works). It is used to check poses (remembered separately from OscPoser's VRM).
@@ -111,6 +111,7 @@ Cross-legged anim  anim/nccy_pose_free/011_0070.anim
 - Adding one at a time, renaming, grouping can also be done in the viewer:
   - **Register…**: register what you are looking at (an animation at its time, or a saved pose) with a name and groups. Animations from elsewhere are copied into `anim\` first.
   - **Edit…**: change the name, groups or time, or remove the alias (the file is kept).
+  - You can also move through the list on the left with the ↑↓ keys (hold to keep moving). After registering, the item you were on stays selected.
   - The viewer keeps the lines it does not change (comments etc.).
 - Drop your `.anim` files on the viewer — or a whole `.unitypackage`, `.zip` or folder — to list the animations inside; find the time and register.
 
